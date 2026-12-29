@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>暗閣迷蹤 — Dark Pavilion</title>
+  <style>
+    :root {
+      --bg: #0f0e13;
+      --panel: #191720;
+      --panel-2: #221f2b;
+      --text: #ece7de;
+      --muted: #a9a196;
+      --accent: #c98a5b;
+      --danger: #c44d56;
+      --ok: #6ca684;
+      --border: #383344;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at top, #1d1924 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: "Noto Serif TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 10px 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1080px;
+      height: 100%;
+      max-height: 940px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .topbar {
+      flex-shrink: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .meta-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #2c2836;
+      border: 1px solid var(--border);
+    }
+
+    .badge.timer {
+      border-color: var(--accent);
+      color: #f3c49b;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge.timer.danger {
+      border-color: var(--danger);
+      color: #ff9aa2;
+    }
+
+    .stage-wrap {
+      flex: 1;
+      min-height: 0;
+      padding: 10px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #game-root {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .scene-box {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background-color: #121017;
+      background-size: 100% 100%;
+      background-position: center center;
+      background-repeat: no-repeat;
+    }
+
+    .scene-box.stage-locked {
+      padding: 0;
+      border: none;
+      background-image: none !important;
+    }
+
+    .scene-box.prologue-mode {
+      padding: 52px 20px 14px;
+      justify-content: flex-end;
+      overflow-y: auto;
+      gap: 10px;
+    }
+
+    .scene-header {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .scene-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f0d7be;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+    }
+
+    .view-tag {
+      font-size: 12px;
+      color: var(--text);
+      background: rgba(29, 26, 37, 0.88);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      background: #0c0a10;
+    }
+
+    .canvas-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .hotspot-full {
+      appearance: none;
+      -webkit-appearance: none;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      border: 0 !important;
+      outline: 0 !important;
+      box-shadow: none !important;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      z-index: 3;
+    }
+
+    .hotspot-full img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center bottom;
+      transform: scale(1);
+      transform-origin: center bottom;
+      pointer-events: none;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+
+    .hotspot-full:hover img,
+    .hotspot-full:focus-visible img {
+      transform: scale(1.03);
+      filter: drop-shadow(0 0 14px rgba(255, 214, 153, 0.85));
+    }
+
+    .hotspot-full.is-missing { display: none; }
+
+    .hotspot-pin {
+      appearance: none;
+      -webkit-appearance: none;
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: transparent !important;
+      border: 0 !important;
+      outline: 0 !important;
+      box-shadow: none !important;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      z-index: 3;
+    }
+
+    .hotspot-pin img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+
+    .hotspot-pin:hover img,
+    .hotspot-pin:focus-visible img {
+      transform: scale(1.06);
+      filter: drop-shadow(0 0 14px rgba(255, 214, 153, 0.9));
+    }
+
+    .hotspot-pin.is-missing { display: none; }
+
+    .cabinet-hotspot {
+      appearance: none;
+      -webkit-appearance: none;
+      position: absolute;
+      transform: translate(-50%, -50%);
+      z-index: 3;
+      background: rgba(255, 210, 145, 0.08);
+      border: 1.5px solid rgba(255, 214, 153, 0.55);
+      border-radius: 8px;
+      box-shadow: inset 0 0 14px rgba(255, 198, 122, 0.16), 0 0 10px rgba(255, 198, 122, 0.18);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .cabinet-hotspot:hover,
+    .cabinet-hotspot:focus-visible {
+      transform: translate(-50%, -50%) scale(1.02);
+      background: radial-gradient(circle, rgba(255, 222, 170, 0.34) 0%, rgba(255, 196, 120, 0.12) 72%, transparent 100%);
+      border-color: rgba(255, 226, 176, 0.96);
+      box-shadow: inset 0 0 20px rgba(255, 220, 160, 0.35), 0 0 26px rgba(255, 210, 145, 0.85);
+    }
+
+    .cabinet-hotspot.is-collected {
+      border-style: dashed;
+      border-color: rgba(169, 161, 150, 0.45);
+      background: rgba(15, 14, 19, 0.18);
+      box-shadow: none;
+    }
+
+    .cabinet-hotspot.is-collected::after {
+      content: "✓";
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #f3d6ae;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+
+    #soup-btn {
+      z-index: 5;
+    }
+
+    .kitchen-door-hotspot {
+      border-radius: 6px;
+      z-index: 4;
+      box-shadow: none !important;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+
+    .kitchen-door-hotspot:hover,
+    .kitchen-door-hotspot:focus-visible {
+      transform: translate(-50%, -50%) scale(1.02);
+      filter: drop-shadow(0 0 14px rgba(255, 214, 153, 0.85));
+      box-shadow: none !important;
+    }
+
+    .hotspot-pin.is-align-debug,
+    .hotspot-full.is-align-debug,
+    .cabinet-hotspot.is-align-debug {
+      outline: 2px dashed rgba(255, 214, 153, 0.95) !important;
+      background: rgba(255, 214, 153, 0.14) !important;
+    }
+
+    .scene-footer {
+      flex-shrink: 0;
+      position: relative;
+      z-index: 6;
+      padding: 7px 14px 9px;
+      background: rgba(20, 18, 25, 0.94);
+      border-top: 1px solid var(--border);
+    }
+
+    .jars-closeup-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #0c0a10;
+    }
+
+    .jars-closeup-bg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center bottom;
+    }
+
+    .jar-pin {
+      appearance: none;
+      -webkit-appearance: none;
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: transparent !important;
+      border: 0 !important;
+      outline: 0 !important;
+      box-shadow: none !important;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .jar-pin img {
+      display: block;
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+      transition: transform 0.18s ease, filter 0.18s ease;
+    }
+
+    .jar-pin:hover img,
+    .jar-pin:focus-visible img {
+      transform: scale(1.06);
+      filter: drop-shadow(0 0 12px rgba(255, 214, 153, 0.85));
+    }
+
+    .jar-pin-flour { left: 27%; top: 54%; width: 28%; }
+    .jar-pin-salt  { left: 50%; top: 57%; width: 29%; }
+    .jar-pin-sugar { left: 73%; top: 55%; width: 29%; }
+
+    .zoomable-img { cursor: zoom-in; transition: transform 0.15s, border-color 0.15s; }
+    .zoomable-img:hover { transform: scale(1.01); border-color: var(--accent); }
+
+    .lock-panel {
+      position: relative;
+      z-index: 4;
+      width: 100%;
+      max-width: 460px;
+      margin: auto;
+      padding: 14px 16px;
+      background: rgba(24, 20, 32, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .lock-title { font-size: 14px; font-weight: 700; color: #f0d7be; margin-bottom: 8px; }
+
+    button {
+      background: rgba(38, 34, 48, 0.94);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: rgba(50, 44, 64, 0.98); border-color: var(--accent); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; border-color: var(--border); }
+
+    .btn-primary { background: rgba(90, 58, 38, 0.95); border-color: var(--accent); color: #fff3e6; }
+
+    .nav-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+    .dialogue-box {
+      margin-top: 7px;
+      background: rgba(22, 19, 28, 0.92);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 14px;
+      line-height: 1.45;
+      min-height: 44px;
+      white-space: pre-line;
+    }
+
+    .inv-panel {
+      flex-shrink: 0;
+      padding: 10px 14px;
+      height: 112px;
+      background: #15121b;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-y: auto;
+    }
+
+    .inv-title { font-size: 13px; color: #e6dac8; margin-bottom: 6px; font-weight: 600; }
+    .inv-list { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+
+    .inv-item-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 104px;
+      min-height: 74px;
+      padding: 6px;
+      font-size: 12px;
+      line-height: 1.25;
+      text-align: center;
+      background: #231f2d;
+      border-radius: 10px;
+    }
+
+    .inv-thumb { width: 56px; height: 36px; object-fit: contain; border-radius: 6px; background: rgba(12, 10, 16, 0.8); padding: 2px; }
+    .inv-placeholder {
+      display: flex; align-items: center; justify-content: center;
+      width: 56px; height: 36px; border-radius: 6px;
+      background: rgba(201, 138, 91, 0.14); border: 1px dashed rgba(201, 138, 91, 0.45);
+      color: #f0d7be; font-size: 11px;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(8, 6, 5, 0.86);
+      display: none; justify-content: center; align-items: center; padding: 16px; z-index: 30;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 980px; max-height: 92vh; overflow: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .modal.narrow { max-width: 480px; }
+    .modal.zoom { max-width: 980px; text-align: center; }
+    .modal h3 { margin: 0 0 10px; color: #f0d7be; }
+    .modal p { color: var(--muted); line-height: 1.65; margin: 0 0 14px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row.center { justify-content: center; }
+    input[type="text"] {
+      flex: 1; min-width: 160px; background: #121017; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 15px;
+    }
+    .diary-layout { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+    .diary-paper {
+      flex: 1.35; min-width: 280px;
+      background: linear-gradient(135deg, #efe4ce 0%, #e1d0b2 100%);
+      color: #2b2119; border-radius: 8px; padding: 24px; line-height: 2.3; font-size: 19px;
+    }
+    .diary-side { flex: 1; min-width: 250px; display: flex; flex-direction: column; gap: 10px; }
+    .diary-sheet-box {
+      flex: 0.95; min-width: 240px;
+      background: #141219; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    }
+    .cipher-word {
+      display: inline-flex; flex-direction: column; align-items: center;
+      vertical-align: top; margin: 0 3px; padding: 0 4px; border-radius: 4px; cursor: pointer;
+    }
+    .cipher-word.active { background: rgba(166, 43, 43, 0.16); }
+    .cipher-code { border-bottom: 2.5px solid #a62b2b; font-family: Consolas, monospace; font-weight: bold; font-size: 17px; line-height: 1.25; }
+    .cipher-answer { font-size: 13px; line-height: 1.35; color: #7b634b; min-height: 18px; }
+    .cipher-word.solved .cipher-answer { color: #8e1f1f; font-weight: 700; font-size: 14px; }
+    .status-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 10px; border-radius: 6px; background: #141219; border: 1px solid var(--border);
+      font-size: 13px; cursor: pointer;
+    }
+    .status-row.active { border-color: var(--accent); }
+    .tiny-skip {
+      align-self: flex-end; font-size: 11px; padding: 3px 7px; color: #8c7d6c;
+      background: transparent; border: none; text-decoration: underline;
+    }
+    .sheet-img { width: 100%; max-height: 62vh; object-fit: contain; background: #fff; border-radius: 8px; margin-bottom: 8px; }
+    .zoom-img { width: 100%; max-height: 70vh; object-fit: contain; background: #0c0a10; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--border); }
+    .ending-card { text-align: center; padding: 28px 18px; border: 1px solid var(--border); border-radius: 10px; background: #15121b; }
+    .ending-card.bad { border-color: var(--danger); }
+    .ending-card.tbc { border-color: var(--ok); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="meta-group">
+        <span class="badge" id="hud-player">玩家：未命名</span>
+        <span class="badge" id="hud-chapter">序章</span>
+        <span class="badge" id="hud-room">宅邸</span>
+      </div>
+      <div class="meta-group">
+        <span class="badge timer" id="hud-timer" style="display:none;">倉庫倒數：60s</span>
+        <button id="btn-reset" type="button">重新開始</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <div id="game-root"></div>
+      <div class="inv-panel">
+        <div class="inv-title">道具欄（點擊使用／查看）</div>
+        <div class="inv-list" id="inv-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-backdrop" aria-hidden="true">
+    <div class="modal" id="modal-content"></div>
+  </div>
+
+  <script>
+    const ENDING_APOLOGY_TEXT =
+      "作業太多了，我們太拖了，目前只有這樣抱歉，不確定未來會不會有完整版，雖然我們的遊戲很短但希望遊玩過程有讓你感到開心，沒了謝謝各位!";
+
+    const ASSETS = {
+      openingDoor: "./assets/opening_door.png",
+      ch1Front: "./assets/ch1_front.png",
+      ch1PillowCutout: "./assets/ch1_pillow_cutout.png",
+      ch1SoupCutout: "./assets/ch1_soup_cutout.png",
+      ch1CabinetCutout: "./assets/ch1_cabinet_cutout.png",
+      ch1DoorCutout: "./assets/ch1_door_cutout.png",
+      ch1Medicine: "./assets/ch1_medicine_item.png",
+      ch1Diary: "./assets/ch1_diary_item.png",
+      ch1DiaryBonus: "./assets/ch1_diary_bonus.png",
+      ch2KitchenJars: "./assets/ch2_kitchen_jars.png",
+      ch2JarsCutout: "./assets/ch2_jars_cutout.png",
+      ch2StorageDoorCutout: "./assets/ch2_storage_door_cutout.png",
+      ch2StorageDoorLeftCutout: "./assets/ch2_storage_door_left_cutout.png",
+      ch2JarsCloseup: "./assets/ch2_jars_closeup.png",
+      ch2JarFlour: "./assets/ch2_jar_flour.png",
+      ch2JarSalt: "./assets/ch2_jar_salt.png",
+      ch2JarSugar: "./assets/ch2_jar_sugar.png",
+      ch2KitchenSink: "./assets/ch2_kitchen_sink.png",
+      ch2LedgerCutout: "./assets/ch2_ledger_cutout.png",
+      ch2NotesCutout: "./assets/ch2_notes_cutout.png",
+      ch2SinkCutout: "./assets/ch2_sink_cutout.png",
+      ch2SinkCloseup: "./assets/ch2_sink_closeup.png",
+      ch3StorageFront: "./assets/ch3_storage_front.png",
+      ch3StorageLeft: "./assets/ch3_storage_left.png",
+      ch3StorageRight: "./assets/ch3_storage_right.png",
+      ch3ScrapLeft: "./assets/ch3_scrap_left.png",
+      ch3ScrapRight: "./assets/ch3_scrap_right.png",
+      ch3RelayScrap: "./assets/ch3_relay_scrap.png",
+      toBeContinuedImg: "./assets/to_be_continued.png",
+      endingSticker: "./assets/ending_sticker.png",
+      cipherSheet: "./assets/cipher_sheet.jpg"
+    };
+
+    const ALIGN_MODE = new URLSearchParams(location.search).get("align") === "1";
+
+    const HOTSPOT_LAYOUT = {
+      ch1Pillow:  { fullCanvas: false, left: "30%", top: "56%", width: "27.5%" },
+      ch1Soup:    { fullCanvas: false, left: "66%", top: "47.9%", width: "16%" },
+      ch1Cabinet: { fullCanvas: false, left: "66%", top: "76%", width: "22%" },
+      ch1Door:    { fullCanvas: false, left: "50%", top: "30%", width: "110%" },
+      ch2Jars:    { fullCanvas: false, left: "25%", top: "56%", width: "70%" },
+      ch2DoorL:   { fullCanvas: false, left: "82%", top: "45%", width: "130%", height: "120%" },
+      ch2Ledger:  { fullCanvas: false, left: "20%", top: "57%", width: "17%" },
+      ch2Notes:   { fullCanvas: false, left: "82%", top: "40%", width: "18%" },
+      ch2Sink:    { fullCanvas: false, left: "50%", top: "61%", width: "26%" }
+    };
+
+    const STORAGE_CABINETS = {
+      left: [
+        { id: "cab-l-empty-1", label: "左側玻璃櫃", left: "14%", top: "63%", width: "15%", height: "54%", clue: null },
+        { id: "cab-l-clue-30", label: "左側抽屜櫃", left: "31%", top: "63%", width: "15%", height: "54%", clue: "clue_30" },
+        { id: "cab-l-empty-2", label: "中央卷宗櫃", left: "54%", top: "59%", width: "18%", height: "62%", clue: "relay_scrap" }
+      ],
+      right: [
+        { id: "cab-r-empty-1", label: "左側書架", left: "14%", top: "63%", width: "15%", height: "62%", clue: null },
+        { id: "cab-r-empty-2", label: "中央玻璃櫃", left: "54%", top: "60%", width: "18%", height: "66%", clue: null },
+        { id: "cab-r-clue-92", label: "右側玻璃櫃", left: "89%", top: "60%", width: "16%", height: "66%", clue: "clue_92" }
+      ]
+    };
+
+    const PUZZLES = [
+      { id: 0, code: "TC8 FCN8 JC8", answer: "地下室", hint: "這串字好像在指某個平常不會去的地方……先對著記號慢慢拆吧。", solved: false },
+      { id: 1, code: "RV8 DC4! SC48 G1", answer: "父親禁止", hint: "這段語氣硬邦邦的，不太像能隨便碰的事……先對照符號看看。", solved: false },
+      { id: 2, code: "TN8 EC8 EC8", answer: "大秘密", hint: "這串最後重複了一次，是同一個音嗎……對表翻翻看。", solved: false }
+    ];
+
+    const INITIAL_STATE = () => ({
+      playerName: "",
+      chapter: "prologue",
+      room: "prologue",
+      viewIndex: 0,
+      dialogue: "",
+      puzzles: PUZZLES.map(p => ({ ...p })),
+      selectedPuzzleId: 0,
+      diaryMonologue: "點選左邊畫紅線的記號試試看吧。",
+      diarySheetOpen: false,
+      flags: {
+        found_sheet: false,
+        found_diary: false,
+        cipher_solved: false,
+        sprite_helped: false,
+        soup_action: null,
+        herb_residue: false,
+        ledger_read: false,
+        clue_30: false,
+        clue_92: false,
+        relay_scrap: false,
+        suitcase_unlocked: false,
+        clipping_scrap: false
+      },
+      inventory: [],
+      wrongCodeCount: 0,
+      storageTimer: 60,
+      storageActive: false,
+      ending: null
+    });
+
+    let state = INITIAL_STATE();
+    let timerId = null;
+    let modalReturnFn = null;
+
+    const ROOM_VIEWS = {
+      bedroom: ["房間內部（床桌與櫃子）", "往外面的門"],
+      kitchen: ["流理台與調味罐", "領班值班桌與水槽"],
+      storage: ["倉庫左側櫃群", "中央皮箱鎖", "倉庫右側櫃群"]
+    };
+
+    const escapeHtml = s => String(s)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;");
+
+    const normalizeText = str => (str || "")
+      .trim()
+      .replace(/\s+/g, "")
+      .replace(/[Ａ-Ｚａ-ｚ０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+
+    const addItem = key => {
+      if (!state.inventory.includes(key)) state.inventory.push(key);
+    };
+
+    function renderCutoutButton(id, assetSrc, label, layout, extraClass = "") {
+      const alignClass = ALIGN_MODE ? " is-align-debug" : "";
+      if (layout.fullCanvas) {
+        return `
+          <button type="button" class="hotspot-full ${extraClass}${alignClass}" id="${id}" aria-label="${escapeHtml(label)}">
+            <img src="${assetSrc}" alt="${escapeHtml(label)}" onerror="this.parentElement.classList.add('is-missing');" />
+          </button>
+        `;
+      }
+      const hStyle = layout.height ? `height:${layout.height};` : "";
+      return `
+        <button
+          type="button"
+          class="hotspot-pin ${extraClass}${alignClass}"
+          id="${id}"
+          aria-label="${escapeHtml(label)}"
+          style="left:${layout.left}; top:${layout.top}; width:${layout.width}; ${hStyle}"
+        >
+          <img src="${assetSrc}" alt="${escapeHtml(label)}" onerror="this.parentElement.classList.add('is-missing');" />
+        </button>
+      `;
+    }
+
+    function renderStorageCabinets(side) {
+      const alignClass = ALIGN_MODE ? " is-align-debug" : "";
+      return STORAGE_CABINETS[side].map(cab => {
+        const collected = cab.clue ? Boolean(state.flags[cab.clue]) : false;
+        const collectedClass = collected ? " is-collected" : "";
+        return `
+          <button
+            type="button"
+            class="cabinet-hotspot${collectedClass}${alignClass}"
+            data-cab-id="${cab.id}"
+            aria-label="${escapeHtml(cab.label)}"
+            style="left:${cab.left}; top:${cab.top}; width:${cab.width}; height:${cab.height};"
+          ></button>
+        `;
+      }).join("");
+    }
+
+    function openModal(html, mode = "default", onClose = null) {
+      const b = document.getElementById("modal-backdrop");
+      const m = document.getElementById("modal-content");
+      modalReturnFn = onClose;
+      m.className = mode === "narrow" ? "modal narrow" : mode === "zoom" ? "modal zoom" : "modal";
+      m.innerHTML = html;
+      b.classList.add("open");
+      b.setAttribute("aria-hidden", "false");
+    }
+
+    function closeModal(runReturn = false) {
+      const b = document.getElementById("modal-backdrop");
+      b.classList.remove("open");
+      b.setAttribute("aria-hidden", "true");
+      const fn = modalReturnFn;
+      modalReturnFn = null;
+      if (runReturn && typeof fn === "function") fn();
+    }
+
+    function openZoomImage(title, imgSrc, onClose = null) {
+      openModal(`
+        <h3>${escapeHtml(title)}</h3>
+        <img class="zoom-img" src="${imgSrc}" alt="${escapeHtml(title)}" onerror="this.style.display='none';" />
+        <button type="button" id="close-zoom">關閉放大</button>
+      `, "zoom", onClose);
+      document.getElementById("close-zoom").onclick = () => closeModal(true);
+    }
+
+    function openInspectModal(title, imgSrc, desc, actionLabel, onAction) {
+      openModal(`
+        <h3>${escapeHtml(title)}</h3>
+        <img id="inspect-img" class="zoom-img ${actionLabel ? "zoomable-img" : ""}" src="${imgSrc}" alt="${escapeHtml(title)}" onerror="this.style.display='none';" />
+        ${desc ? `<p>${escapeHtml(desc)}</p>` : ""}
+        <div class="row center">
+          ${actionLabel ? `<button type="button" class="btn-primary" id="inspect-action">${escapeHtml(actionLabel)}</button>` : ""}
+          <button type="button" id="inspect-close">關閉</button>
+        </div>
+      `, "zoom");
+      document.getElementById("inspect-close").onclick = () => closeModal(false);
+      if (actionLabel && typeof onAction === "function") {
+        document.getElementById("inspect-action").onclick = onAction;
+        document.getElementById("inspect-img").onclick = onAction;
+      }
+    }
+
+    function openJarsCloseupModal() {
+      openModal(`
+        <h3>調味罐特寫（滑鼠移到單罐可放大發光）</h3>
+        <div class="jars-closeup-stage">
+          <img class="jars-closeup-bg" src="${ASSETS.ch2JarsCloseup}" alt="調味罐放大圖" onerror="this.style.display='none';" />
+          <button type="button" class="jar-pin jar-pin-flour" data-jar="flour" aria-label="麵粉罐">
+            <img src="${ASSETS.ch2JarFlour}" alt="麵粉罐" onerror="this.replaceWith(document.createTextNode('麵粉罐'));" />
+          </button>
+          <button type="button" class="jar-pin jar-pin-salt" data-jar="salt" aria-label="鹽巴罐">
+            <img src="${ASSETS.ch2JarSalt}" alt="鹽巴罐" onerror="this.replaceWith(document.createTextNode('鹽巴罐'));" />
+          </button>
+          <button type="button" class="jar-pin jar-pin-sugar" data-jar="sugar" aria-label="糖罐">
+            <img src="${ASSETS.ch2JarSugar}" alt="糖罐" onerror="this.replaceWith(document.createTextNode('糖罐'));" />
+          </button>
+        </div>
+        <div class="row center" style="margin-top:12px;">
+          <button type="button" id="close-jars-closeup">返回廚房</button>
+        </div>
+      `, "zoom");
+
+      document.getElementById("close-jars-closeup").onclick = () => closeModal(false);
+      document.querySelectorAll("#modal-content [data-jar]").forEach(btn => {
+        btn.onclick = () => openSingleJarModal(btn.getAttribute("data-jar"));
+      });
+    }
+
+    function openSingleJarModal(jarKey) {
+      const jarConfig = {
+        flour: {
+          name: "麵粉罐",
+          img: ASSETS.ch2JarFlour,
+          onConfirm: () => {
+            if (state.inventory.includes("rusty_key")) {
+              openInspectModal("麵粉罐", ASSETS.ch2JarFlour, "麵粉罐裡沒有別的東西了。", null, null);
+              return;
+            }
+            addItem("rusty_key");
+            closeModal(false);
+            setDialogue("你在麵粉罐裡摸到一把生鏽鑰匙。");
+            render();
+          }
+        },
+        salt: {
+          name: "鹽巴罐",
+          img: ASSETS.ch2JarSalt,
+          onConfirm: () => {
+            closeModal(false);
+            triggerBadEnd("選錯罐子", "鹽巴罐裡什麼都沒有，翻找聲驚動了人。");
+          }
+        },
+        sugar: {
+          name: "糖罐",
+          img: ASSETS.ch2JarSugar,
+          onConfirm: () => {
+            closeModal(false);
+            triggerBadEnd("選錯罐子", "糖罐裡什麼都沒有，你被當場抓包。");
+          }
+        }
+      }[jarKey];
+
+      if (!jarConfig) return;
+
+      openModal(`
+        <h3>${escapeHtml(jarConfig.name)}</h3>
+        <img class="zoom-img" src="${jarConfig.img}" alt="${escapeHtml(jarConfig.name)}" onerror="this.style.display='none';" />
+        <p>確定要打開${escapeHtml(jarConfig.name)}翻找嗎？</p>
+        <div class="row center">
+          <button type="button" class="btn-primary" id="jar-yes">確定</button>
+          <button type="button" id="jar-no">返回</button>
+        </div>
+      `, "zoom", openJarsCloseupModal);
+
+      document.getElementById("jar-no").onclick = () => closeModal(true);
+      document.getElementById("jar-yes").onclick = jarConfig.onConfirm;
+    }
+
+    function bindZoomableImages(onClose = null) {
+      document.querySelectorAll("[data-zoom-src]").forEach(el => {
+        el.onclick = () => openZoomImage(
+          el.getAttribute("data-zoom-title") || "圖片預覽",
+          el.getAttribute("data-zoom-src"),
+          onClose
+        );
+      });
+    }
+
+    function setDialogue(text) {
+      state.dialogue = text;
+      const el = document.getElementById("dialogue-box");
+      if (el) el.textContent = text;
+    }
+
+    function stopStorageTimer() {
+      state.storageActive = false;
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function startStorageTimer() {
+      stopStorageTimer();
+      state.storageActive = true;
+      state.storageTimer = 60;
+      timerId = setInterval(() => {
+        if (!state.storageActive || state.chapter !== "storage") {
+          stopStorageTimer();
+          return;
+        }
+        state.storageTimer -= 1;
+        updateHud();
+        if (state.storageTimer <= 0) {
+          triggerBadEnd("倉庫逾時", "你在倉庫待太久被發現了。");
+        }
+      }, 1000);
+    }
+
+    function triggerBadEnd(title, reason) {
+      stopStorageTimer();
+      state.chapter = "ending";
+      state.ending = { type: "bad", title, reason };
+      render();
+    }
+
+    function triggerToBeContinued() {
+      stopStorageTimer();
+      state.flags.suitcase_unlocked = true;
+      state.flags.clipping_scrap = true;
+      addItem("clipping_scrap");
+      addItem("ending_sticker");
+      state.chapter = "ending";
+      state.ending = { type: "tbc", title: "未完待續", reason: "未完待續" };
+      render();
+    }
+
+    function openSheetModal() {
+      openModal(`
+        <h3>對照表（點擊可放大）</h3>
+        <img class="sheet-img zoomable-img" src="${ASSETS.cipherSheet}" data-zoom-src="${ASSETS.cipherSheet}" data-zoom-title="對照表" alt="對照表" onerror="this.style.display='none';" />
+        <button type="button" id="close-sheet">收起紙條</button>
+      `, "narrow");
+      bindZoomableImages(openSheetModal);
+      document.getElementById("close-sheet").onclick = () => closeModal(false);
+    }
+
+    function openItemImageModal(title, imgSrc, desc) {
+      openModal(`
+        <h3>${escapeHtml(title)}（點擊可放大）</h3>
+        <img class="sheet-img zoomable-img" src="${imgSrc}" data-zoom-src="${imgSrc}" data-zoom-title="${escapeHtml(title)}" alt="${escapeHtml(title)}" onerror="this.style.display='none';" />
+        <p>${escapeHtml(desc)}</p>
+        <button type="button" id="close-item-img">收起</button>
+      `, "narrow");
+      bindZoomableImages(() => openItemImageModal(title, imgSrc, desc));
+      document.getElementById("close-item-img").onclick = () => closeModal(false);
+    }
+
+    function renderDiaryModal() {
+      const activePuzzle = state.puzzles[state.selectedPuzzleId] || state.puzzles[0];
+      const wordHtml = id => {
+        const p = state.puzzles[id];
+        return `
+          <span class="cipher-word ${state.selectedPuzzleId === id ? "active" : ""} ${p.solved ? "solved" : ""}" data-pid="${id}">
+            <span class="cipher-code">${p.code}</span>
+            <span class="cipher-answer">${p.solved ? p.answer : "（未解鎖）"}</span>
+          </span>
+        `;
+      };
+
+      const hasSheet = state.flags.found_sheet;
+      const sheetPanelHtml = state.diarySheetOpen ? `
+        <div class="diary-sheet-box">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+            <strong style="color:#f0d7be; font-size:14px;">對照表（點擊可放大）</strong>
+            <button type="button" id="diary-sheet-hide" style="padding:4px 9px; font-size:12px;">收起對照表</button>
+          </div>
+          ${hasSheet
+            ? `<img class="sheet-img zoomable-img" src="${ASSETS.cipherSheet}" data-zoom-src="${ASSETS.cipherSheet}" data-zoom-title="對照表" alt="對照表" onerror="this.style.display='none';" />`
+            : `<p style="font-size:13px;">還沒翻到對照表，先去枕頭底下找找。</p>`}
+        </div>
+      ` : "";
+
+      openModal(`
+        <h3>夏初的日記</h3>
+        <div class="diary-layout">
+          <div class="diary-paper">
+            我發現
+            ${wordHtml(0)}
+            好像有什麼東西，但
+            ${wordHtml(1)}
+            我進去，我確定這一定是一個驚天
+            ${wordHtml(2)}
+            ，跟小願聊過後我決定明天要偷偷過去一探究竟。
+          </div>
+          <div class="diary-side">
+            <div class="dialogue-box" style="margin-top:0; min-height:68px;">${escapeHtml(state.diaryMonologue)}</div>
+            <div style="font-size:13px; color:var(--muted);">目前密文：<code>${activePuzzle.code}</code></div>
+            <div class="row">
+              <input type="text" id="diary-ans" placeholder="輸入中文答案" autocomplete="off" />
+              <button type="button" class="btn-primary" id="diary-submit">送出驗證</button>
+            </div>
+            <div>
+              ${state.puzzles.map(p => `
+                <div class="status-row ${state.selectedPuzzleId === p.id ? "active" : ""}" data-pid="${p.id}">
+                  <code>${p.code}</code>
+                  <span>${p.solved ? "已解鎖" : "未解鎖"}</span>
+                </div>
+              `).join("")}
+            </div>
+            <div class="row" style="justify-content:space-between; margin-top:auto;">
+              <button type="button" id="diary-sheet-toggle">${state.diarySheetOpen ? "隱藏對照表" : (hasSheet ? "同時看對照表" : "對照表（未取得）")}</button>
+              <button type="button" id="diary-close">收起</button>
+              <button type="button" class="tiny-skip" id="diary-skip">我不會注音</button>
+            </div>
+          </div>
+          ${sheetPanelHtml}
+        </div>
+      `);
+
+      bindZoomableImages(renderDiaryModal);
+
+      document.querySelectorAll("[data-pid]").forEach(el => {
+        el.onclick = () => {
+          const id = Number(el.getAttribute("data-pid"));
+          state.selectedPuzzleId = id;
+          const p = state.puzzles[id];
+          state.diaryMonologue = p.solved ? `這段已經解開了，是「${p.answer}」。` : p.hint;
+          renderDiaryModal();
+        };
+      });
+
+      const submit = () => {
+        const p = state.puzzles[state.selectedPuzzleId];
+        if (p.solved) return;
+        const val = normalizeText(document.getElementById("diary-ans").value);
+        if (val === normalizeText(p.answer)) {
+          p.solved = true;
+          state.diaryMonologue = `原來是「${p.answer}」……記在下面了。`;
+          if (state.puzzles.every(x => x.solved)) {
+            state.flags.cipher_solved = true;
+            setDialogue("（心聲）三段暗號都解開了，可以去推開往外面的門了。");
+          }
+          renderDiaryModal();
+          render();
+        } else {
+          state.diaryMonologue = "好像不是這個意思……再仔細看看吧";
+          renderDiaryModal();
+        }
+      };
+
+      document.getElementById("diary-submit").onclick = submit;
+      document.getElementById("diary-ans").addEventListener("keydown", e => {
+        if (e.key === "Enter") submit();
+      });
+
+      const toggleSheet = () => {
+        state.diarySheetOpen = !state.diarySheetOpen;
+        renderDiaryModal();
+      };
+      document.getElementById("diary-sheet-toggle").onclick = toggleSheet;
+      const hideBtn = document.getElementById("diary-sheet-hide");
+      if (hideBtn) hideBtn.onclick = toggleSheet;
+
+      document.getElementById("diary-close").onclick = () => {
+        state.diarySheetOpen = false;
+        closeModal(false);
+      };
+
+      document.getElementById("diary-skip").onclick = () => {
+        openModal(`
+          <h3>二次確認</h3>
+          <p>這段謎題需要對照注音符號才能解讀。如果不熟悉注音，確定要直接跳過並顯示中文嗎？</p>
+          <div class="row">
+            <button type="button" class="btn-primary" id="skip-yes">確定跳過</button>
+            <button type="button" id="skip-no">再試試看</button>
+          </div>
+        `, "narrow");
+        document.getElementById("skip-no").onclick = renderDiaryModal;
+        document.getElementById("skip-yes").onclick = () => {
+          state.puzzles.forEach(p => { p.solved = true; });
+          state.flags.cipher_solved = true;
+          state.flags.sprite_helped = true;
+          state.diarySheetOpen = false;
+          closeModal(false);
+          setDialogue("小精靈出現並幫你翻譯了！");
+          render();
+        };
+      };
+    }
+
+    const ITEM_DEFS = {
+      cipher_sheet: { label: "對照表", thumb: ASSETS.cipherSheet, use: openSheetModal },
+      diary: { label: "日記", thumb: ASSETS.ch1Diary, use: renderDiaryModal },
+      diary_bonus: {
+        label: "彩蛋一",
+        thumb: ASSETS.ch1DiaryBonus,
+        use: () => openItemImageModal("彩蛋一", ASSETS.ch1DiaryBonus, "作者們跟某朋友的繪畫接龍遊戲碎片")
+      },
+      soup_sample: {
+        label: "藥湯樣本",
+        thumb: ASSETS.ch1Medicine,
+        use: () => openItemImageModal("藥湯樣本", ASSETS.ch1Medicine, "小瓶子裡裝著暗色藥湯樣本，先收好。")
+      },
+      herb_residue: {
+        label: "藥渣",
+        thumb: ASSETS.ch2SinkCloseup,
+        use: () => openItemImageModal("藥渣", ASSETS.ch2SinkCloseup, "從洗手槽裡刮出來的藥渣，帶著刺鼻的草藥味。")
+      },
+      rusty_key: { label: "生鏽鑰匙", thumb: null, use: () => setDialogue("從麵粉罐裡拿到的鑰匙，用來開倉庫的門。") },
+      clue_30: {
+        label: "撕破單據（30__）",
+        thumb: ASSETS.ch3ScrapLeft,
+        use: () => openItemImageModal("撕破單據（30__）", ASSETS.ch3ScrapLeft, "撕破的單子，前面寫著 30，後面缺了一角……")
+      },
+      clue_92: {
+        label: "撕碎紙角（__92）",
+        thumb: ASSETS.ch3ScrapRight,
+        use: () => openItemImageModal("撕碎紙角（__92）", ASSETS.ch3ScrapRight, "這個紙角缺口……好像能跟相簿那張拼起來，後面是 92。")
+      },
+      relay_scrap: {
+        label: "彩蛋二",
+        thumb: ASSETS.ch3RelayScrap,
+        use: () => openItemImageModal("彩蛋二", ASSETS.ch3RelayScrap, "作者們跟某朋友的繪畫接龍遊戲碎片")
+      },
+      clipping_scrap: {
+        label: "未完待續",
+        thumb: ASSETS.toBeContinuedImg,
+        use: () => openItemImageModal("未完待續", ASSETS.toBeContinuedImg, "未完待續")
+      },
+      ending_sticker: {
+        label: "彩蛋三",
+        thumb: ASSETS.endingSticker,
+        use: () => openItemImageModal("彩蛋三", ASSETS.endingSticker, ENDING_APOLOGY_TEXT)
+      }
+    };
+
+    function getSceneBackground() {
+      let url = "";
+      if (state.chapter === "prologue") url = ASSETS.openingDoor;
+      else if (state.room === "bedroom") url = state.viewIndex === 1 ? ASSETS.openingDoor : ASSETS.ch1Front;
+      else if (state.room === "kitchen") url = state.viewIndex === 0 ? ASSETS.ch2KitchenJars : ASSETS.ch2KitchenSink;
+      else if (state.room === "storage") url = ASSETS.ch3StorageFront;
+
+      const alphaTop = state.chapter === "prologue" ? 0.35 : 0.45;
+      const alphaBot = state.chapter === "prologue" ? 0.62 : 0.65;
+      return url
+        ? `style="background-image: linear-gradient(rgba(15, 14, 19, ${alphaTop}), rgba(15, 14, 19, ${alphaBot})), url('${url}');"`
+        : "";
+    }
+
+    function updateHud() {
+      const chMap = {
+        prologue: "序章",
+        ch1: "第一章・夏初原房",
+        ch2: "第二章・廚房",
+        storage: "倉庫・60 秒限時",
+        ending: "結算"
+      };
+      const rmMap = {
+        prologue: "認親前夜",
+        bedroom: "夏初原房",
+        kitchen: "廚房",
+        storage: "倉庫"
+      };
+      document.getElementById("hud-player").textContent = `玩家：${state.playerName || "未命名"}`;
+      document.getElementById("hud-chapter").textContent = chMap[state.chapter] || state.chapter;
+      document.getElementById("hud-room").textContent = rmMap[state.room] || state.room;
+
+      const t = document.getElementById("hud-timer");
+      if (state.chapter === "storage") {
+        t.style.display = "inline-block";
+        t.textContent = `倉庫倒數：${state.storageTimer}s`;
+        t.classList.toggle("danger", state.storageTimer <= 15);
+      } else {
+        t.style.display = "none";
+        t.classList.remove("danger");
+      }
+
+      const invEl = document.getElementById("inv-list");
+      if (state.inventory.length === 0) {
+        invEl.innerHTML = `<span style="color:var(--muted); font-size:13px;">目前沒有道具</span>`;
+      } else {
+        invEl.innerHTML = state.inventory.map(key => {
+          const def = ITEM_DEFS[key];
+          const label = def ? def.label : key;
+          const visual = def && def.thumb
+            ? `<img class="inv-thumb" src="${def.thumb}" alt="${escapeHtml(label)}" onerror="this.outerHTML='<span class=\\'inv-placeholder\\'>IMG</span>';" />`
+            : `<span class="inv-placeholder">道具</span>`;
+          return `
+            <button type="button" class="inv-item-btn" data-item="${key}">
+              ${visual}
+              <span>${escapeHtml(label)}</span>
+            </button>
+          `;
+        }).join("");
+        invEl.querySelectorAll("[data-item]").forEach(btn => {
+          btn.onclick = () => {
+            const k = btn.getAttribute("data-item");
+            if (ITEM_DEFS[k]) ITEM_DEFS[k].use();
+          };
+        });
+      }
+    }
+
+    function render() {
+      updateHud();
+      const root = document.getElementById("game-root");
+
+      if (state.chapter === "ending" && state.ending) {
+        const isTbc = state.ending.type === "tbc";
+        root.innerHTML = isTbc
+          ? `
+            <div
+              class="ending-card tbc"
+              style="
+                position:relative;
+                width:100%;
+                aspect-ratio:16 / 9;
+                padding:0;
+                overflow:hidden;
+                background-color:#121017;
+                background-image:url('${ASSETS.toBeContinuedImg}');
+                background-size:100% 100%;
+                background-position:center center;
+                background-repeat:no-repeat;
+              "
+            >
+              <div
+                style="
+                  position:absolute;
+                  right:22px;
+                  bottom:20px;
+                  display:flex;
+                  gap:10px;
+                  align-items:center;
+                  z-index:4;
+                "
+              >
+                <button
+                  type="button"
+                  id="why-short-btn"
+                  style="background:rgba(20,18,25,0.9); border-color:var(--accent); color:#f6e2cb;"
+                >為什麼這麼短?</button>
+                <button
+                  type="button"
+                  class="btn-primary"
+                  id="restart-btn"
+                >再來一遍</button>
+              </div>
+            </div>
+          `
+          : `
+            <div class="ending-card bad">
+              <h2>Bad End：${escapeHtml(state.ending.title)}</h2>
+              <p style="color:var(--muted); margin:12px 0 20px;">${escapeHtml(state.ending.reason)}</p>
+              <button class="btn-primary" type="button" id="restart-btn">再來一遍</button>
+            </div>
+          `;
+
+        const whyBtn = document.getElementById("why-short-btn");
+        if (whyBtn) {
+          whyBtn.onclick = () => {
+            openModal(`
+              <h3>為什麼這麼短?</h3>
+              <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+                <p style="flex:1; min-width:220px; color:var(--text); margin:0;">
+                  ${escapeHtml(ENDING_APOLOGY_TEXT)}
+                </p>
+                <img
+                  src="${ASSETS.endingSticker}"
+                  alt="彩蛋三"
+                  style="width:96px; height:96px; object-fit:contain; border-radius:10px; background:rgba(12,10,16,0.75); padding:6px; border:1px solid var(--border);"
+                  onerror="this.style.display='none';"
+                />
+              </div>
+              <div class="row center" style="margin-top:16px;">
+                <button type="button" id="why-close-btn">關掉視窗</button>
+              </div>
+            `, "narrow");
+            document.getElementById("why-close-btn").onclick = () => closeModal(false);
+          };
+        }
+
+        const restartBtn = document.getElementById("restart-btn");
+        if (restartBtn) restartBtn.onclick = resetGame;
+        return;
+      }
+
+      if (state.chapter === "prologue") {
+        root.innerHTML = `
+          <div class="scene-box prologue-mode" ${getSceneBackground()}>
+            <div class="scene-header">
+              <div class="scene-title">序章・認親入宅</div>
+              <div class="view-tag">前情</div>
+            </div>
+            <div>
+              <p style="line-height:1.65; color:var(--text); margin:0;">
+                你是孤兒院長大的孩子。你有一個好閨蜜叫白願，她看到她學校同社團的好朋友千金夏初死後，就一直表現得很不安。某天她突然說她要去尋找真相，走前沒有留下任何東西，只跟你說過「夏初這件事一定有古怪」，還提過夏初曾說她家人有秘密。<br/><br/>
+                在這之後聽到白願的消息，就是白願車禍的事情。在之後的某一天，宅邸以「真千金」認親的名義想把你接走，為了探明真相你決定同意，就這樣你跟著他們回去。富豪接你回家後便不再露面，你被安排到了一間房間裡……
+              </p>
+              <div class="row" style="margin-top:12px;">
+                <input type="text" id="name-input" placeholder="輸入你的名字" maxlength="16" value="${escapeHtml(state.playerName)}" />
+                <button class="btn-primary" type="button" id="enter-room-btn">進房間</button>
+              </div>
+              <div class="dialogue-box" id="dialogue-box">先替自己取個名字，再走進那扇門。</div>
+            </div>
+          </div>
+        `;
+        document.getElementById("enter-room-btn").onclick = () => {
+          const input = document.getElementById("name-input");
+          const val = input.value.trim();
+          if (!val) {
+            setDialogue("（心聲）在踏進去之前，還是先替自己取個名字吧。");
+            input.focus();
+            return;
+          }
+          state.playerName = val;
+          state.chapter = "ch1";
+          state.room = "bedroom";
+          state.viewIndex = 0;
+          state.dialogue = "（心聲）這好像是白願說的夏初的房間。";
+          render();
+        };
+        return;
+      }
+
+      const views = ROOM_VIEWS[state.room];
+      const currentView = Math.max(0, Math.min(state.viewIndex, views.length - 1));
+      state.viewIndex = currentView;
+      const viewName = views[currentView];
+      const isKitchenMode = state.room === "kitchen";
+      const isCh1HotspotMode = state.room === "bedroom";
+      const isLockedStage = isKitchenMode || isCh1HotspotMode;
+      const shownDialogue = state.dialogue || (currentView === 0 ? "（心聲）流理台上放著三罐調味罐，右側木門通往倉庫。" : "（心聲）這裡有領班筆記、真假紙條與洗手台。");
+      let stageContent = "";
+
+      if (state.room === "bedroom") {
+        if (currentView === 0) {
+          stageContent = `
+            <div class="canvas-stage">
+              <img class="canvas-bg" src="${ASSETS.ch1Front}" alt="夏初原房" />
+              ${renderCutoutButton("pillow-btn", ASSETS.ch1PillowCutout, "枕頭底下", HOTSPOT_LAYOUT.ch1Pillow)}
+              ${renderCutoutButton("soup-btn", ASSETS.ch1SoupCutout, "藥湯", HOTSPOT_LAYOUT.ch1Soup)}
+              ${renderCutoutButton("cabinet-btn", ASSETS.ch1CabinetCutout, "櫃子裡", HOTSPOT_LAYOUT.ch1Cabinet)}
+            </div>
+          `;
+        } else {
+          stageContent = `
+            <div class="canvas-stage">
+              <img class="canvas-bg" src="${ASSETS.openingDoor}" alt="往外面的門" />
+              ${renderCutoutButton("door-ch1-btn", ASSETS.ch1DoorCutout, "往外面的門", HOTSPOT_LAYOUT.ch1Door)}
+            </div>
+          `;
+        }
+      } else if (state.room === "kitchen") {
+        if (currentView === 0) {
+          stageContent = `
+            <div class="canvas-stage">
+              <img class="canvas-bg" src="${ASSETS.ch2KitchenJars}" alt="流理台與調味罐" />
+              ${renderCutoutButton("door-storage-left-btn", ASSETS.ch2StorageDoorLeftCutout, "倉庫的門", HOTSPOT_LAYOUT.ch2DoorL, "kitchen-door-hotspot")}
+              ${renderCutoutButton("jars-cutout-btn", ASSETS.ch2JarsCutout, "查看調味罐特寫", HOTSPOT_LAYOUT.ch2Jars)}
+            </div>
+          `;
+        } else {
+          stageContent = `
+            <div class="canvas-stage">
+              <img class="canvas-bg" src="${ASSETS.ch2KitchenSink}" alt="領班值班桌與水槽" />
+              ${renderCutoutButton("ledger-btn", ASSETS.ch2LedgerCutout, "領班筆記", HOTSPOT_LAYOUT.ch2Ledger)}
+              ${renderCutoutButton("notes-btn", ASSETS.ch2NotesCutout, "真假紙條", HOTSPOT_LAYOUT.ch2Notes)}
+              ${renderCutoutButton("sink-btn", ASSETS.ch2SinkCutout, "洗手台", HOTSPOT_LAYOUT.ch2Sink)}
+            </div>
+          `;
+        }
+      } else if (state.room === "storage") {
+        if (currentView === 0) {
+          stageContent = `
+            <div class="canvas-stage">
+              <img class="canvas-bg" src="${ASSETS.ch3StorageLeft}" alt="倉庫左側櫃群" onerror="this.src='${ASSETS.ch3StorageFront}';" />
+              ${renderStorageCabinets("left")}
+            </div>
+          `;
+        } else if (currentView === 1) {
+          stageContent = `
+            <div class="canvas-stage" style="display:flex; align-items:center; justify-content:center; padding:52px 18px 18px;">
+              <img class="canvas-bg" src="${ASSETS.ch3StorageFront}" alt="倉庫中央" />
+              <div class="lock-panel">
+                <div class="lock-title">皮箱密碼鎖（已錯 ${state.wrongCodeCount}/3 次）</div>
+                <div class="row">
+                  <input type="text" id="inline-code-input" maxlength="4" placeholder="輸入 4 位數密碼" autocomplete="off" />
+                  <button type="button" class="btn-primary" id="inline-code-submit">解鎖</button>
+                </div>
+              </div>
+            </div>
+          `;
+        } else {
+          stageContent = `
+            <div class="canvas-stage">
+              <img class="canvas-bg" src="${ASSETS.ch3StorageRight}" alt="倉庫右側櫃群" onerror="this.src='${ASSETS.ch3StorageFront}';" />
+              ${renderStorageCabinets("right")}
+            </div>
+          `;
+        }
+      }
+
+      root.innerHTML = `
+        <div class="scene-box ${isLockedStage ? "stage-locked" : ""}" ${isLockedStage ? "" : getSceneBackground()}>
+          <div class="scene-header">
+            <div class="scene-title">${document.getElementById("hud-room").textContent}</div>
+            <div class="view-tag">${viewName}</div>
+          </div>
+          ${stageContent}
+          <div class="scene-footer">
+            <div class="nav-row">
+              <button type="button" id="prev-btn">← 左邊</button>
+              <span style="font-size:13px; color:var(--muted);">視角 ${currentView + 1} / ${views.length}</span>
+              <button type="button" id="next-btn">右邊 →</button>
+            </div>
+            <div class="dialogue-box" id="dialogue-box">${escapeHtml(shownDialogue)}</div>
+          </div>
+        </div>
+      `;
+
+      const prevBtn = document.getElementById("prev-btn");
+      const nextBtn = document.getElementById("next-btn");
+      prevBtn.disabled = currentView === 0;
+      nextBtn.disabled = currentView === views.length - 1;
+      prevBtn.onclick = () => { if (state.viewIndex > 0) { state.viewIndex -= 1; render(); } };
+      nextBtn.onclick = () => { if (state.viewIndex < views.length - 1) { state.viewIndex += 1; render(); } };
+
+      bindEvents();
+    }
+
+    function bindEvents() {
+      const stage = document.querySelector(".canvas-stage");
+      if (ALIGN_MODE && stage && !stage.dataset.alignBound) {
+        stage.dataset.alignBound = "1";
+        stage.addEventListener("click", e => {
+          const rect = stage.getBoundingClientRect();
+          const x = (((e.clientX - rect.left) / rect.width) * 100).toFixed(1);
+          const y = (((e.clientY - rect.top) / rect.height) * 100).toFixed(1);
+          console.log(`[align] left: "${x}%", top: "${y}%"`);
+        });
+      }
+
+      const handlePillow = () => {
+        if (!state.flags.found_sheet) {
+          state.flags.found_sheet = true;
+          addItem("cipher_sheet");
+          setDialogue("（心聲）枕頭底下翻到了對照表，放進道具欄點開來看看。");
+          render();
+        } else {
+          setDialogue("（心聲）對照表已經在道具欄裡了。");
+        }
+      };
+      const pillowBtn = document.getElementById("pillow-btn");
+      if (pillowBtn) pillowBtn.onclick = handlePillow;
+
+      const handleCabinet = () => {
+        if (!state.flags.found_diary) {
+          state.flags.found_diary = true;
+          addItem("diary");
+          addItem("diary_bonus");
+          setDialogue("（心聲）櫃子裡找到一本日記，還夾著彩蛋一，一起放進道具欄了。");
+          render();
+        } else {
+          setDialogue("（心聲）日記跟彩蛋一已經在道具欄裡了。");
+        }
+      };
+      const cabinetBtn = document.getElementById("cabinet-btn");
+      if (cabinetBtn) cabinetBtn.onclick = handleCabinet;
+
+      const handleSoup = e => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (state.flags.soup_action) {
+          setDialogue(`（心聲）藥湯已經處理過了（${state.flags.soup_action}）。`);
+          return;
+        }
+        openModal(`
+          <h3>藥湯</h3>
+          <img class="sheet-img zoomable-img" src="${ASSETS.ch1Medicine}" data-zoom-src="${ASSETS.ch1Medicine}" data-zoom-title="藥湯" alt="藥湯" onerror="this.style.display='none';" />
+          <p>傭人端來的藥湯還在桌上。</p>
+          <div class="row">
+            <button type="button" class="btn-primary" id="s-pour">倒掉（poured）</button>
+            <button type="button" id="s-sample">留樣本（sampled）</button>
+            <button type="button" id="s-cancel">先不管</button>
+          </div>
+        `, "narrow");
+        bindZoomableImages(handleSoup);
+        document.getElementById("s-pour").onclick = () => { state.flags.soup_action = "poured"; closeModal(false); setDialogue("（心聲）趁沒人注意把藥湯處理掉了。"); render(); };
+        document.getElementById("s-sample").onclick = () => { state.flags.soup_action = "sampled"; addItem("soup_sample"); closeModal(false); setDialogue("（心聲）留了一點藥湯樣本放進道具欄。"); render(); };
+        document.getElementById("s-cancel").onclick = () => closeModal(false);
+      };
+      const soupBtn = document.getElementById("soup-btn");
+      if (soupBtn) soupBtn.onclick = handleSoup;
+
+      const handleDoorCh1 = () => {
+        if (!state.flags.found_sheet || !state.flags.found_diary || !state.flags.cipher_solved || !state.flags.soup_action) {
+          setDialogue("（心聲）再找找看，應該還有東西沒看完或還沒處理。");
+          return;
+        }
+        state.chapter = "ch2";
+        state.room = "kitchen";
+        state.viewIndex = 0;
+        state.dialogue = "你推開往外面的門來到廚房。流理台上放著調味罐，右側木門通往倉庫。";
+        render();
+      };
+      const doorCh1Btn = document.getElementById("door-ch1-btn");
+      if (doorCh1Btn) doorCh1Btn.onclick = handleDoorCh1;
+
+      const jarsCutoutBtn = document.getElementById("jars-cutout-btn");
+      if (jarsCutoutBtn) jarsCutoutBtn.onclick = openJarsCloseupModal;
+
+      const sink = document.getElementById("sink-btn");
+      if (sink) {
+        sink.onclick = () => {
+          if (!state.flags.herb_residue) {
+            openInspectModal("洗手槽", ASSETS.ch2SinkCloseup, "槽底卡著深褐色的藥渣……再點一下圖片或按鈕就能收進道具欄。", "拿取藥渣", () => {
+              state.flags.herb_residue = true;
+              addItem("herb_residue");
+              closeModal(false);
+              setDialogue("（心聲）洗手槽裡面卡著深褐色的藥渣，先收進道具欄。");
+              render();
+            });
+          } else {
+            openInspectModal("洗手槽", ASSETS.ch2SinkCloseup, "洗手槽裡已經沒有多餘的藥渣了。", null, null);
+          }
+        };
+      }
+
+      const ledger = document.getElementById("ledger-btn");
+      if (ledger) {
+        ledger.onclick = () => {
+          state.flags.ledger_read = true;
+          openModal(`
+            <h3>領班值班本</h3>
+            <div class="diary-paper" style="font-size:16px; line-height:1.9; min-width:auto;">
+              昨晚交接完鑰匙就不見了，但只有流理台那排調味罐有被動過的痕跡，時間短來不及藏到別處。<br/><br/>
+              我一個個問過，結果三個人口徑全對不上——老爺一向只重罰惹事的人，誰都不敢先承認，甚至還有人急著幫對方圓謊。<br/><br/>
+              照她們平時的樣子，這三人裡大概<strong>只有她不會編瞎話</strong>，剩下兩個八成是在互相掩護。懶得替她們背鍋，明早自己去翻罐子。
+            </div>
+            <div class="row center" style="margin-top:14px;">
+              <button type="button" id="ledger-close">收起筆記</button>
+            </div>
+          `, "narrow");
+          document.getElementById("ledger-close").onclick = () => closeModal(false);
+        };
+      }
+
+      const notesBtn = document.getElementById("notes-btn");
+      if (notesBtn) {
+        notesBtn.onclick = () => {
+          openModal(`
+            <h3>真假紙條（三人口供）</h3>
+            <div class="diary-paper" style="font-size:15px; line-height:1.85; min-width:auto; display:grid; gap:12px;">
+              <div><strong>甲：</strong>「我負責的是麵粉罐，可別什麼事都怪到我頭上！弄丟鑰匙的人明明就是負責鹽罐的乙！」</div>
+              <div><strong>乙：</strong>「沒錯，鹽罐是我負責的。可甲在說謊，弄丟的人是她！」</div>
+              <div><strong>丙：</strong>「我……我只負責糖罐。甲說得沒錯，動手的人確實是乙……」</div>
+            </div>
+            <div class="row center" style="margin-top:14px;">
+              <button type="button" id="t-close">收起紙條</button>
+            </div>
+          `, "narrow");
+          document.getElementById("t-close").onclick = () => closeModal(false);
+        };
+      }
+
+      const handleDoorStorage = () => {
+        if (!state.inventory.includes("rusty_key")) {
+          setDialogue("（心聲）倉庫的門鎖著，再找找看鑰匙在哪裡。");
+          return;
+        }
+        state.chapter = "storage";
+        state.room = "storage";
+        state.viewIndex = 1;
+        state.dialogue = "你用鑰匙開了倉庫。管家的東西都在這裡，只有 60 秒。";
+        render();
+        startStorageTimer();
+      };
+      ["door-storage-jar-btn", "door-storage-left-btn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.onclick = handleDoorStorage;
+      });
+
+      document.querySelectorAll("[data-cab-id]").forEach(btn => {
+        btn.onclick = () => {
+          const cabId = btn.getAttribute("data-cab-id");
+          const allCabs = [...STORAGE_CABINETS.left, ...STORAGE_CABINETS.right];
+          const cab = allCabs.find(c => c.id === cabId);
+          if (!cab) return;
+
+          if (!cab.clue) {
+            setDialogue(`（心聲）${cab.label}裡面是空的，沒有線索。`);
+            return;
+          }
+
+          if (cab.clue === "clue_30") {
+            if (!state.flags.clue_30) {
+              openInspectModal("相簿內頁", ASSETS.ch3ScrapLeft, "撕破的單子，前面寫著 30，後面缺了一角……再點一下收進道具欄。", "拿取撕破單據（30__）", () => {
+                state.flags.clue_30 = true;
+                addItem("clue_30");
+                closeModal(false);
+                setDialogue("撕破的單子，前面寫著 30，後面缺了一角……");
+                render();
+              });
+            } else {
+              openInspectModal("相簿內頁", ASSETS.ch3ScrapLeft, "單據（30__）已經收進道具欄了。", null, null);
+            }
+          } else if (cab.clue === "clue_92") {
+            if (!state.flags.clue_92) {
+              openInspectModal("舊信封", ASSETS.ch3ScrapRight, "這個紙角缺口……好像能跟相簿那張拼起來，後面是 92。", "拿取撕碎紙角（__92）", () => {
+                state.flags.clue_92 = true;
+                addItem("clue_92");
+                closeModal(false);
+                setDialogue("這個紙角缺口……好像能跟相簿那張拼起來，後面是 92。");
+                render();
+              });
+            } else {
+              openInspectModal("舊信封", ASSETS.ch3ScrapRight, "紙角（__92）已經收進道具欄了。", null, null);
+            }
+          } else if (cab.clue === "relay_scrap") {
+            if (!state.flags.relay_scrap) {
+              openInspectModal(
+                "中央卷宗櫃（彩蛋二）",
+                ASSETS.ch3RelayScrap,
+                "作者們跟某朋友的繪畫接龍遊戲碎片",
+                "收進道具欄",
+                () => {
+                  state.flags.relay_scrap = true;
+                  addItem("relay_scrap");
+                  closeModal(false);
+                  setDialogue("作者們跟某朋友的繪畫接龍遊戲碎片");
+                  render();
+                }
+              );
+            } else {
+              openInspectModal("中央卷宗櫃（彩蛋二）", ASSETS.ch3RelayScrap, "作者們跟某朋友的繪畫接龍遊戲碎片", null, null);
+            }
+          }
+        };
+      });
+
+      const inlineCodeInput = document.getElementById("inline-code-input");
+      const inlineCodeSubmit = document.getElementById("inline-code-submit");
+      if (inlineCodeInput && inlineCodeSubmit) {
+        const verifyCode = () => {
+          if (normalizeText(inlineCodeInput.value) === "3092") {
+            triggerToBeContinued();
+          } else {
+            state.wrongCodeCount += 1;
+            if (state.wrongCodeCount >= 3) triggerBadEnd("皮箱錯 3 次", "連續三次輸錯密碼，被發現了。");
+            else { setDialogue(`密碼不對（已錯 ${state.wrongCodeCount}/3 次）。`); render(); }
+          }
+        };
+        inlineCodeSubmit.onclick = verifyCode;
+        inlineCodeInput.addEventListener("keydown", e => { if (e.key === "Enter") verifyCode(); });
+      }
+    }
+
+    function resetGame() {
+      stopStorageTimer();
+      state = INITIAL_STATE();
+      render();
+    }
+
+    document.getElementById("btn-reset").onclick = resetGame;
+    render();
+  </script>
+</body>
+</html>
